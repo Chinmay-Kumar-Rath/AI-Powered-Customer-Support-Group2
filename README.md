@@ -54,6 +54,25 @@ offset, for example `python -m rag.index_kb --start 248`.
 The retrieval evaluation reads `data/kb_test_set.csv` when Person E provides
 the shared test set and writes `data/retrieval_metrics.json`.
 
+## Milestone 3 setup and verification
+
+Copy `.env.example` to `.env`, replace the example secrets, then start PostgreSQL
+with `docker compose up -d`. Install backend dependencies with
+`python -m pip install -r backend/requirements.txt -r rag/requirements.txt`,
+then run `python -m pytest -q` from the repository root. Start the API from
+`backend/` with `uvicorn app.main:app --reload`. Install frontend dependencies
+and build from `frontend/` with `npm ci` and `npm run build`.
+
+The integration defaults are Jira mock, email dry-run, and IMAP mock/disabled.
+Choose live modes explicitly and configure credentials only in `.env`. The
+current automated suite has 87 passing tests and the frontend production build
+passes. The role E report documents remaining limits: no browser end-to-end
+run, insufficient customer ratings, and no independently verified severity
+labels. The documented severity result is 35% on a provisional 20-ticket set,
+below the 85% target. Do not treat Milestone 3 as production deployment-ready
+until those evaluations, live integration checks, and deployment configuration
+are completed.
+
 ## Team Workflow
 
 We use GitHub branches and pull requests to collaborate.

@@ -23,7 +23,7 @@ export default function Integrations() {
   useEffect(() => { load(); }, [load]);
 
   const installed = value => value === "integrations-package";
-  const date = value => value ? new Date(value).toLocaleString() : "No activity recorded";
+  const date = value => value ? new Date(value).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }) : "No activity recorded";
 
   const Status = ({ active }) => (
     <span style={{

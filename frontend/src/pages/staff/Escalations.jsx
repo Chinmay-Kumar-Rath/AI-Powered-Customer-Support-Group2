@@ -82,7 +82,7 @@ return normalizedStatus === filter;
           <h1 style={{ margin: 0, fontSize: "27px", fontWeight: 800 }}>Escalation Queue</h1>
           <p style={styles.muted}>Review, assign and resolve escalated support tickets.</p>
         </div>
-        <button style={styles.button} onClick={load} disabled={loading}>? Refresh queue</button>
+        <button style={styles.button} onClick={load} disabled={loading}>Refresh queue</button>
       </div>
 
       <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", marginBottom: "20px" }}>
@@ -121,7 +121,7 @@ return normalizedStatus === filter;
             </div>
             <div style={{ textAlign: "right" }}>
               <div style={styles.muted}>Due date</div>
-              <strong>{item.due_at ? new Date(item.due_at).toLocaleString() : "Not set"}</strong>
+              <strong>{item.due_at ? new Date(item.due_at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }) : "Not set"}</strong>
             </div>
           </div>
 
@@ -133,7 +133,7 @@ return normalizedStatus === filter;
           <div style={{ display: "flex", gap: "18px", flexWrap: "wrap", marginBottom: "15px" }}>
             <span style={styles.muted}>Team: <strong>{item.assigned_team || "Unassigned"}</strong></span>
             <span style={styles.muted}>Engineer: <strong>{item.assignee_name || "Unassigned"}</strong></span>
-            <span style={styles.muted}>Created: <strong>{item.created_at ? new Date(item.created_at).toLocaleString() : "Unknown"}</strong></span>
+              <span style={styles.muted}>Created: <strong>{item.created_at ? new Date(item.created_at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }) : "Unknown"}</strong></span>
           </div>
 
           {item.resolution_notes && <p style={styles.muted}>Resolution: {item.resolution_notes}</p>}

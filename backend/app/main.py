@@ -742,7 +742,7 @@ def agent_analytics(user: User = Depends(staff_only), db: Session = Depends(get_
 
 
 @app.get("/tickets/{ticket_id}/jira", tags=["tickets"])
-def ticket_jira(ticket_id: int, user: User = Depends(staff_only), db: Session = Depends(get_db)):
+def ticket_jira(ticket_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     _visible_ticket(db, user, ticket_id)
     row = (
         db.query(JiraTicket)
