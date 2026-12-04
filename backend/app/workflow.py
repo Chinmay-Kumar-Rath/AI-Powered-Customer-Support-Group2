@@ -58,12 +58,17 @@ def decide(ticket: Ticket, result: dict) -> list:
     reasons = []
     resolution = result["resolution"]
 
-    # Missing or uncertain classification must always go to a human.
-    if (
-        ticket.category in (None, "", "Unknown")
-        or ticket.severity in (None, "", "Unknown")
-    ):
-        reasons.append("classification failed or returned Unknown")
+    # Missing or uncertain classification must always go to a human, but keep
+    # the reason accurate when category classification succeeded and only the
+    # severity needs review.
+    category_unknown = ticket.category in (None, "", "Unknown")
+    severity_unknown = ticket.severity in (None, "", "Unknown")
+    if category_unknown and severity_unknown:
+        reasons.append("category and severity classification returned Unknown")
+    elif category_unknown:
+        reasons.append("category classification returned Unknown")
+    elif severity_unknown:
+        reasons.append("severity classification needs human review")
 
     if resolution.get("needs_human_review"):
         reasons.append(

@@ -76,7 +76,7 @@ def test_unknown_classification_goes_to_the_service_desk(api, monkeypatch):
     t = new_ticket(api)
     assert t["category"] is None and t["status"] == "Escalated"
     esc = api.get(f"/tickets/{t['ticket_id']}/escalation").json()
-    assert esc["assigned_team"] == config.DEFAULT_TEAM and "classification failed" in esc["escalation_reason"]
+    assert esc["assigned_team"] == config.DEFAULT_TEAM and "classification returned Unknown" in esc["escalation_reason"]
     assert any("Classification failed" in h for h in history(api, t["ticket_id"]))
 
 

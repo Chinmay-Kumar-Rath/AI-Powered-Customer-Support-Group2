@@ -85,7 +85,7 @@ def _gemini(ticket: dict[str, Any]) -> dict[str, Any] | None:
             model=os.environ.get("AGENT_DIAGNOSIS_MODEL", "gemini-2.0-flash"),
             google_api_key=os.environ["GEMINI_API_KEY"],
             temperature=0,
-            timeout=float(os.environ.get("AGENT_DIAGNOSIS_TIMEOUT_SECONDS", "2.5")),
+            timeout=float(os.environ.get("AGENT_DIAGNOSIS_TIMEOUT_SECONDS", "5")),
             max_retries=0,
         )
         prompt = (

@@ -91,6 +91,7 @@ def test_employee_cannot_use_staff_or_admin_endpoints(api, session_factory):
                     headers=anna).status_code == 403
     assert api.post("/tickets/bulk", files={"file": ("t.csv", b"description,email\n")}, headers=anna).status_code == 403
     assert api.get(f"/tickets/{tid}/agent-runs", headers=anna).status_code == 403
+    assert api.get(f"/tickets/{tid}/jira", headers=anna).status_code == 200
     # reading the knowledge base is fine
     assert api.get("/kb/articles", headers=anna).status_code == 200
 

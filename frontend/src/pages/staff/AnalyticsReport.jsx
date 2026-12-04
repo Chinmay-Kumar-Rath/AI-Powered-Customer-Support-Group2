@@ -40,7 +40,7 @@ function Metric({ label, value, note, icon: Icon, color = C.purple }) {
         <Icon size={18} />
       </span>
     </div>
-    <div style={{ color: C.ink, fontSize: 27, fontWeight: 800, marginTop: 13 }}>{value ?? '?'}</div>
+    <div style={{ color: C.ink, fontSize: 27, fontWeight: 800, marginTop: 13 }}>{value ?? '—'}</div>
     {note && <div style={{ color: C.muted, fontSize: 12, marginTop: 5 }}>{note}</div>}
   </div>;
 }
@@ -86,7 +86,24 @@ function DataTable({ columns, rows, emptyText = 'No records available yet.' }) {
 function dateLabel(value) {
   if (!value) return '?';
   const d = new Date(value);
-  return Number.isNaN(d.getTime()) ? value : d.toLocaleDateString();
+  return Number.isNaN(d.getTime()) ? value : d.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" });
+}
+
+// The analytics API keeps backwards-compatible object aliases while some
+// reports return arrays of {status/team, count}. Normalize both forms before
+// rendering so a valid 200 response cannot crash the report page.
+function countRows(value, labelKey = 'name') {
+  if (Array.isArray(value)) {
+    return value.map((row) => ({
+      [labelKey]: row[labelKey] ?? row.status ?? row.team ?? row.source ?? row.name ?? '?',
+      count: Number(row.count ?? 0)
+    }));
+  }
+  return Object.entries(value || {}).map(([name, count]) => ({ [labelKey]: name, count: Number(count ?? 0) }));
+}
+
+function firstDefined(...values) {
+  return values.find((value) => value !== undefined && value !== null);
 }
 
 export default function AnalyticsReport() {
@@ -119,6 +136,23 @@ export default function AnalyticsReport() {
   const heading = config.title;
   const grid = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))', gap: 14, marginBottom: 18 };
   const two = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 330px), 1fr))', gap: 16, marginBottom: 18 };
+  const recurringItems = data?.issues ?? data?.items ?? (Array.isArray(data) ? data : []);
+  const recurringCategories = recurringItems.reduce((counts, item) => { const key = item.category || 'Uncategorized'; counts[key] = (counts[key] || 0) + Number(item.occurrence_count ?? item.occurrences ?? 0); return counts; }, {});
+  const recurringStatuses = recurringItems.reduce((counts, item) => { const key = item.status || 'Unknown'; counts[key] = (counts[key] || 0) + 1; return counts; }, {});
+  const agentRows = data?.agents ?? [];
+  const agentTotalRuns = data?.total_runs ?? agentRows.reduce((n, row) => n + Number(row.total_runs ?? row.runs ?? 0), 0);
+  const agentSuccessfulRuns = agentRows.reduce((n, row) => n + Number(row.successful_runs ?? row.ok ?? 0), 0);
+  const normalizedAgentRows = agentRows.map((row) => ({
+    ...row,
+    total_runs: row.total_runs ?? row.runs ?? 0,
+    successful_runs: row.successful_runs ?? row.ok ?? 0,
+    success_rate: row.success_rate ?? (row.runs ? Number(row.ok ?? 0) / Number(row.runs) * 100 : null),
+    average_duration_ms: row.average_duration_ms ?? row.avg_duration_ms,
+    average_confidence: row.average_confidence ?? row.avg_confidence,
+  }));
+  const escalationStatusRows = countRows(data?.by_status ?? data?.by_status_dict);
+  const escalationResolved = data?.resolved ?? escalationStatusRows.find((row) => String(row.name).toLowerCase() === 'resolved')?.count ?? 0;
+  const escalationAverageHours = data?.average_resolution_hours ?? data?.avg_hours_to_resolve;
 
   return <div style={{ background: C.bg, minHeight: '100%', padding: '26px clamp(14px, 3vw, 30px)', color: C.ink }}>
     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 16, flexWrap: 'wrap', marginBottom: 22 }}>
@@ -151,26 +185,26 @@ export default function AnalyticsReport() {
       {slug === 'escalations' && <>
         <div style={grid}>
           <Metric label="Total escalations" value={data.total ?? 0} icon={ShieldAlert} />
-          <Metric label="Resolved" value={data.resolved ?? 0} icon={CheckCircle2} color={C.teal} />
+          <Metric label="Resolved" value={escalationResolved} icon={CheckCircle2} color={C.teal} />
           <Metric label="Open / other statuses" value={Math.max(0, (data.total || 0) - (data.resolved || 0))} icon={Activity} color={C.orange} />
-          <Metric label="Avg. resolution time" value={data.average_resolution_hours == null ? '?' : `${data.average_resolution_hours} hrs`} icon={Clock3} color={C.blue} />
+          <Metric label="Avg. resolution time" value={escalationAverageHours == null ? '—' : `${escalationAverageHours} hrs`} icon={Clock3} color={C.blue} />
         </div>
         <div style={two}>
-          <Panel title="Escalations by status" empty={!Object.keys(data.by_status || {}).length}><Bars items={Object.entries(data.by_status || {}).map(([name, count]) => ({ name, count }))} nameKey="name" valueKey="count" /></Panel>
-          <Panel title="Escalations by assigned team" empty={!Object.keys(data.by_team || {}).length}><Bars items={Object.entries(data.by_team || {}).map(([name, count]) => ({ name, count }))} nameKey="name" valueKey="count" color={C.blue} /></Panel>
+          <Panel title="Escalations by status" empty={!countRows(data.by_status ?? data.by_status_dict).length}><Bars items={countRows(data.by_status ?? data.by_status_dict)} nameKey="name" valueKey="count" /></Panel>
+          <Panel title="Escalations by assigned team" empty={!countRows(data.by_team ?? data.by_team_dict).length}><Bars items={countRows(data.by_team ?? data.by_team_dict)} nameKey="name" valueKey="count" color={C.blue} /></Panel>
         </div>
         <Panel title="Daily escalation trend" empty={!data.daily_trend?.length}><Bars items={data.daily_trend || []} nameKey="date" valueKey="count" color={C.teal} /></Panel>
       </>}
 
       {slug === 'agents' && <>
         <div style={grid}>
-          <Metric label="Total agent runs" value={data.total_runs ?? 0} icon={Bot} />
-          <Metric label="Successful runs" value={Object.entries(data.by_status || {}).filter(([s]) => ['ok','success','completed'].includes(s.toLowerCase())).reduce((n,[,v]) => n + v, 0)} icon={CheckCircle2} color={C.teal} />
-          <Metric label="Agent types" value={data.agents?.length ?? 0} icon={BarChart3} color={C.blue} />
+          <Metric label="Total agent runs" value={agentTotalRuns} icon={Bot} />
+          <Metric label="Successful runs" value={agentSuccessfulRuns} icon={CheckCircle2} color={C.teal} />
+          <Metric label="Agent types" value={agentRows.length} icon={BarChart3} color={C.blue} />
           <Metric label="Validation tracking" value={data.validation?.available ? 'Available' : 'Not stored'} icon={AlertCircle} color={C.orange} />
         </div>
-        <Panel title="Agent performance" empty={!data.agents?.length}>
-          <DataTable rows={data.agents || []} columns={[
+        <Panel title="Agent performance" empty={!agentRows.length}>
+          <DataTable rows={normalizedAgentRows} columns={[
             { key: 'agent_name', label: 'Agent' },
             { key: 'total_runs', label: 'Total runs' },
             { key: 'successful_runs', label: 'Successful' },
@@ -193,14 +227,14 @@ export default function AnalyticsReport() {
 
       {slug === 'satisfaction' && <>
         <div style={grid}>
-          <Metric label="Total feedback" value={data.total_feedback ?? 0} icon={Activity} />
-          <Metric label="Rated responses" value={data.rated_feedback ?? 0} icon={Star} color={C.orange} />
-          <Metric label="Average rating" value={data.average_rating == null ? '?' : `${data.average_rating} / 5`} icon={Star} color={C.blue} />
-          <Metric label="Satisfaction" value={data.satisfaction_pct == null ? '?' : `${data.satisfaction_pct}%`} icon={TrendingUp} color={C.teal} />
+          <Metric label="Total feedback" value={firstDefined(data.total_feedback, data.total_responses, data.responses, 0)} icon={Activity} />
+          <Metric label="Rated responses" value={firstDefined(data.rated_feedback, data.rated_responses, 0)} icon={Star} color={C.orange} />
+          <Metric label="Average rating" value={firstDefined(data.average_rating, data.avg_rating) == null ? '?' : `${firstDefined(data.average_rating, data.avg_rating)} / 5`} icon={Star} color={C.blue} />
+          <Metric label="Satisfaction" value={firstDefined(data.satisfaction_pct, data.satisfaction_rate, data.positive_rate) == null ? '?' : `${firstDefined(data.satisfaction_pct, data.satisfaction_rate, data.positive_rate)}%`} icon={TrendingUp} color={C.teal} />
         </div>
         <div style={two}>
-          <Panel title="Rating distribution" empty={!data.rated_feedback}><Bars items={(data.rating_distribution || []).map(x => ({ name: `${x.rating} star${x.rating === 1 ? '' : 's'}`, count: x.count }))} nameKey="name" valueKey="count" color={C.orange} /></Panel>
-          <Panel title="Resolution feedback" empty={!data.total_feedback}><Bars items={[{ name: 'Resolved', count: data.resolved_feedback || 0 }, { name: 'Not resolved', count: data.unresolved_feedback || 0 }]} nameKey="name" valueKey="count" color={C.teal} /></Panel>
+          <Panel title="Rating distribution" empty={!firstDefined(data.rated_feedback, data.rated_responses, 0)}><Bars items={countRows(data.rating_distribution ?? data.distribution).map(x => ({ name: `${x.name} star${String(x.name) === '1' ? '' : 's'}`, count: x.count }))} nameKey="name" valueKey="count" color={C.orange} /></Panel>
+          <Panel title="Resolution feedback" empty={!firstDefined(data.total_feedback, data.total_responses, data.responses, 0)}><Bars items={[{ name: 'Resolved', count: firstDefined(data.resolved_feedback, data.fixed_yes, 0) }, { name: 'Not resolved', count: firstDefined(data.unresolved_feedback, data.fixed_no, 0) }]} nameKey="name" valueKey="count" color={C.teal} /></Panel>
         </div>
         <Panel title="Daily customer feedback trend" empty={!data.daily_trend?.length}>
           <DataTable rows={data.daily_trend || []} columns={[
@@ -213,17 +247,17 @@ export default function AnalyticsReport() {
 
       {slug === 'recurring-issues' && <>
         <div style={grid}>
-          <Metric label="Recurring issue patterns" value={data.total ?? 0} icon={Repeat2} />
-          <Metric label="Total occurrences" value={data.total_occurrences ?? 0} icon={Activity} color={C.blue} />
-          <Metric label="Categories affected" value={Object.keys(data.by_category || {}).length} icon={BarChart3} color={C.teal} />
-          <Metric label="Open issues" value={data.by_status?.Open ?? data.by_status?.open ?? 0} icon={AlertCircle} color={C.orange} />
+          <Metric label="Recurring issue patterns" value={data.total ?? recurringItems.length} icon={Repeat2} />
+          <Metric label="Total occurrences" value={data.total_occurrences ?? recurringItems.reduce((n, item) => n + Number(item.occurrence_count ?? item.occurrences ?? 0), 0)} icon={Activity} color={C.blue} />
+          <Metric label="Categories affected" value={Object.keys(data.by_category || recurringCategories).length} icon={BarChart3} color={C.teal} />
+          <Metric label="Open issues" value={data.by_status?.Open ?? data.by_status?.open ?? recurringStatuses.Open ?? recurringStatuses.open ?? 0} icon={AlertCircle} color={C.orange} />
         </div>
         <div style={two}>
-          <Panel title="Issues by category" empty={!Object.keys(data.by_category || {}).length}><Bars items={Object.entries(data.by_category || {}).map(([name, count]) => ({ name, count }))} nameKey="name" valueKey="count" /></Panel>
-          <Panel title="Issues by status" empty={!Object.keys(data.by_status || {}).length}><Bars items={Object.entries(data.by_status || {}).map(([name, count]) => ({ name, count }))} nameKey="name" valueKey="count" color={C.orange} /></Panel>
+          <Panel title="Issues by category" empty={!Object.keys(data.by_category || recurringCategories).length}><Bars items={Object.entries(data.by_category || recurringCategories).map(([name, count]) => ({ name, count }))} nameKey="name" valueKey="count" /></Panel>
+          <Panel title="Issues by status" empty={!Object.keys(data.by_status || recurringStatuses).length}><Bars items={Object.entries(data.by_status || recurringStatuses).map(([name, count]) => ({ name, count }))} nameKey="name" valueKey="count" color={C.orange} /></Panel>
         </div>
-        <Panel title="Recurring issue register" empty={!data.issues?.length}>
-          <DataTable rows={data.issues || []} columns={[
+        <Panel title="Recurring issue register" empty={!recurringItems.length}>
+          <DataTable rows={recurringItems} columns={[
             { key: 'signature', label: 'Issue signature' },
             { key: 'category', label: 'Category' },
             { key: 'assigned_team', label: 'Assigned team' },

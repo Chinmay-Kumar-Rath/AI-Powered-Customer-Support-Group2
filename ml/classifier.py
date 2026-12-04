@@ -943,6 +943,17 @@ def classify_severity(text: str) -> tuple[str, float]:
     if connection_timeout and not wider_impact:
         return "Medium", 0.75
 
+    # A single VPN, Wi-Fi, or network connection that keeps disconnecting is
+    # an actionable medium-impact incident, not an unknown classification.
+    repeated_disconnect = re.search(
+        r"\b(?:vpn|wi[- ]?fi|wifi|network|connection)\b.{0,60}"
+        r"\bdisconnect(?:s|ed|ing)?\b",
+        text,
+        re.IGNORECASE,
+    )
+    if repeated_disconnect and not wider_impact:
+        return "Medium", 0.75
+
     # Apply the impact rules from highest to lowest severity.
     for severity, pattern, confidence in _SEVERITY_RULES:
         for match in pattern.finditer(text):

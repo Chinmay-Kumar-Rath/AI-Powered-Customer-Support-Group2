@@ -27,7 +27,7 @@ def _flag(name: str, default: bool) -> bool:
 
 @dataclass(frozen=True)
 class Settings:
-    # Jira Cloud. JIRA_MODE: "live" | "mock" (default: live when base URL, email and token are all set)
+    # Jira Cloud. JIRA_MODE: "mock" | "live" (mock is the safe default).
     jira_mode: str
     jira_base_url: str
     jira_email: str
@@ -41,7 +41,7 @@ class Settings:
     smtp_user: str
     smtp_password: str  # a Gmail App Password, never the account password
     email_from: str
-    # Inbound email (IMAP poller). IMAP_MODE: "live" | "mock"
+    # Inbound email (IMAP poller). IMAP_MODE: "mock" | "live" (mock is the safe default).
     imap_enabled: bool
     imap_mode: str
     imap_host: str
@@ -60,16 +60,16 @@ def load() -> Settings:
     jira_url = (_get("JIRA_URL") or _get("JIRA_BASE_URL")).rstrip("/")
     jira_email = _get("JIRA_EMAIL")
     jira_token = _get("JIRA_API_TOKEN")
-    jira_mode = _get("JIRA_MODE", "").lower()
+    jira_mode = _get("JIRA_MODE", "mock").lower()
     if jira_mode not in ("live", "mock"):
-        jira_mode = "live" if (jira_url and jira_email and jira_token) else "mock"
+        jira_mode = "mock"
 
     imap_host = _get("IMAP_HOST", "imap.gmail.com")
     imap_user = _get("IMAP_USER")
     imap_password = _get("IMAP_PASSWORD")
-    imap_mode = _get("IMAP_MODE", "").lower()
+    imap_mode = _get("IMAP_MODE", "mock").lower()
     if imap_mode not in ("live", "mock"):
-        imap_mode = "live" if (imap_user and imap_password) else "mock"
+        imap_mode = "mock"
 
     imap_interval = _get("IMAP_POLL_INTERVAL") or _get("IMAP_POLL_SECONDS", "60")
 

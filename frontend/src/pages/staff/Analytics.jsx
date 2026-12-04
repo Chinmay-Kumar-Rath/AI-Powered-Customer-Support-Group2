@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { api } from "../../api";
+import { api, downloadSummaryReport } from "../../api";
 import { Link } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import {
@@ -23,7 +23,7 @@ const number = value => Number(value || 0).toLocaleString();
 const dateKey = value => {
   const d = new Date(value);
   return Number.isNaN(d.getTime()) ? "" :
-    `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+    new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
 };
 
 function BarList({ data, color = colors.purple }) {
@@ -104,7 +104,7 @@ export default function Analytics() {
       const d = new Date(today);
       d.setDate(today.getDate()-(6-i));
       const key = dateKey(d);
-      return {label:d.toLocaleDateString(undefined,{weekday:"short"}),count:normalized.filter(t=>dateKey(t.created_at)===key).length};
+      return {label:d.toLocaleDateString("en-IN",{weekday:"short",timeZone:"Asia/Kolkata"}),count:normalized.filter(t=>dateKey(t.created_at)===key).length};
     });
     const maxTrend = Math.max(...trend.map(x=>x.count),1);
     const engineers = users.filter(u=>u.role==="engineer" && u.is_active!==false).map(u=>{
@@ -141,8 +141,8 @@ export default function Analytics() {
         <button onClick={load} disabled={loading} style={{border:`1px solid ${colors.border}`,background:"#fff",padding:"11px 14px",borderRadius:11,color:colors.ink,cursor:"pointer",display:"flex",alignItems:"center",gap:7}}>
           <RefreshCw size={16}/> Refresh
         </button>
-        <button onClick={exportCsv} style={{border:0,background:colors.purple,padding:"11px 15px",borderRadius:11,color:"#fff",fontWeight:700,cursor:"pointer",display:"flex",alignItems:"center",gap:7}}>
-          <Download size={16}/> Export CSV
+        <button onClick={() => downloadSummaryReport('csv').catch(e => setError(e.message || 'Could not download report.'))} style={{border:0,background:colors.purple,padding:"11px 15px",borderRadius:11,color:"#fff",fontWeight:700,cursor:"pointer",display:"flex",alignItems:"center",gap:7}}>
+          <Download size={16}/> Download CSV report
         </button>
       </div>
     </div>

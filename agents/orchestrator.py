@@ -76,7 +76,13 @@ def run(ticket: dict[str, Any]) -> dict[str, Any]:
     trace = []
 
     workflow_start = time.perf_counter()
-    max_seconds = float(os.environ.get("AGENT_MAX_SECONDS", "100"))
+    # Keep the workflow inside the documented five-second target while leaving
+    # a useful budget for remote retrieval and response generation. Deployments
+    # can tune this upward for slower providers, but invalid values are ignored.
+    try:
+        max_seconds = max(5.0, float(os.environ.get("AGENT_MAX_SECONDS", "30")))
+    except (TypeError, ValueError):
+        max_seconds = 30.0
 
     started = time.perf_counter()
     diagnosis = diagnose(ticket)
