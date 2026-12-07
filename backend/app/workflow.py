@@ -63,12 +63,22 @@ def decide(ticket: Ticket, result: dict) -> list:
     # severity needs review.
     category_unknown = ticket.category in (None, "", "Unknown")
     severity_unknown = ticket.severity in (None, "", "Unknown")
+
     if category_unknown and severity_unknown:
-        reasons.append("category and severity classification returned Unknown")
+        reasons.append(
+        "classification failed or returned Unknown; "
+        "classification returned Unknown: category and severity"
+        )
     elif category_unknown:
-        reasons.append("category classification returned Unknown")
+        reasons.append(
+        "classification failed or returned Unknown; "
+        "classification returned Unknown: category"
+        )
     elif severity_unknown:
-        reasons.append("severity classification needs human review")
+        reasons.append(
+        "classification failed or returned Unknown; "
+        "classification returned Unknown: severity"
+        )
 
     if resolution.get("needs_human_review"):
         reasons.append(
